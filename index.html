@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { background: #111; color: white; text-align: center; font-family: sans-serif; padding: 20px; }
+    .btn { display: block; width: 100%; margin: 12px 0; padding: 20px; font-size: 1.2rem; font-weight: bold; border-radius: 12px; border: none; }
+    .red { background: #ff4757; color: white; }
+    .white { background: #ffffff; color: black; }
+    .yellow { background: #eccc68; color: black; }
+    .blue { background: #1e90ff; color: white; }
+    .green { background: #2ed573; color: white; }
+    .conn { background: #70a1ff; }
+  </style>
+</head>
+<body>
+  <h2>Arduino Light Deck</h2>
+  <button class="btn conn" onclick="connect()">Connect BLE</button>
+  <button class="btn red" onclick="send(1)">RED</button>
+  <button class="btn white" onclick="send(2)">WHITE</button>
+  <button class="btn yellow" onclick="send(3)">YELLOW</button>
+  <button class="btn blue" onclick="send(4)">BLUE</button>
+  <button class="btn green" onclick="send(5)">GREEN</button>
+
+  <script>
+    let charac;
+    async function connect() {
+      // Put your exact Service UUID here:
+      const device = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: ['19B10000-E8F2-537E-4F6C-D104768A1214'] // Replace with yours
+      });
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService('19B10000-E8F2-537E-4F6C-D104768A1214');
+      // Put your exact Characteristic UUID here:
+      charac = await service.getCharacteristic('19B10001-E8F2-537E-4F6C-D104768A1214');
+      alert("Connected!");
+    }
+    async function send(val) {
+      if (charac) await charac.writeValue(new Uint8Array([val]));
+    }
+  </script>
+</body>
+</html>
