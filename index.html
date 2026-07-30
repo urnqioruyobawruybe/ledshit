@@ -1,53 +1,166 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>LED Controller</title>
   <style>
-    /* Your CSS styles here */
+    :root {
+      background-color: #0d0d0d;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+    }
+    
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 30px 20px;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      letter-spacing: 1px;
+    }
+
+    #status {
+      font-size: 0.9rem;
+      color: #888;
+      margin-bottom: 30px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+
+    .btn-connect {
+      background: linear-gradient(135deg, #007aff, #005bb5);
+      color: white;
+      border: none;
+      padding: 15px 30px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      border-radius: 25px;
+      margin-bottom: 40px;
+      box-shadow: 0 4px 15px rgba(0, 122, 255, 0.4);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-connect:active {
+      transform: scale(0.95);
+    }
+
+    /* Grid layout for the color buttons */
+    .button-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      width: 100%;
+      max-width: 350px;
+    }
+
+    /* Make the 5th button (Vert) span the whole bottom row */
+    .btn-color:nth-child(5) {
+      grid-column: span 2;
+    }
+
+    .btn-color {
+      border: none;
+      padding: 25px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      border-radius: 20px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+      transition: all 0.1s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-color:active {
+      transform: scale(0.92);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    }
+
+    /* Specific Button Colors inspired by native iOS styling */
+    .red    { background: #ff3b30; color: white; }
+    .white  { background: #f2f2f7; color: #1c1c1e; }
+    .yellow { background: #ffcc00; color: #1c1c1e; }
+    .blue   { background: #007aff; color: white; }
+    .vert   { background: #34c759; color: white; }
+
   </style>
 </head>
 <body>
 
-  <h2>Arduino Light Deck</h2>
-  <button class="btn conn" onclick="connectBLE()">🔗 Connect Bluetooth</button>
+  <h1>LED Deck</h1>
+  <div id="status">🔴 Disconnected</div>
 
-  <button class="btn red" onclick="sendVal(1)">Red LED</button>
-  <button class="btn white" onclick="sendVal(2)">White LED</button>
-  <button class="btn yellow" onclick="sendVal(3)">Yellow LED</button>
-  <button class="btn blue" onclick="sendVal(4)">Blue LED</button>
-  <button class="btn green" onclick="sendVal(5)">Green LED</button>
+  <button class="btn-connect" onclick="connectBLE()">Pair with BLE</button>
 
-  <!-- ⬇️ JAVASCRIPT GOES RIGHT HERE AT THE BOTTOM ⬇️ -->
+  <div class="button-grid">
+    <button class="btn-color red" onclick="sendVal(1)">Red</button>
+    <button class="btn-color white" onclick="sendVal(2)">White</button>
+    <button class="btn-color yellow" onclick="sendVal(3)">Yellow</button>
+    <button class="btn-color blue" onclick="sendVal(4)">Blue</button>
+    <button class="btn-color vert" onclick="sendVal(5)">Vert</button>
+  </div>
+
   <script>
-    // Paste your lower-case UUIDs here:
+    // Your specific Arduino UUIDs
     const SERVICE_UUID = "983a9a66-4137-4b0f-b124-1dbfbf8d0797"; 
-    const CHARACTERISTIC_UUID = "983a9a66-4138-4b0f-b124-1dbfbf8d0797"; 
+    const CHAR_UUID = "983a9a66-4138-4b0f-b124-1dbfbf8d0797"; 
 
     let ledChar;
+    const statusText = document.getElementById('status');
 
     async function connectBLE() {
       try {
+        statusText.innerText = "🟡 Connecting...";
+        
         const device = await navigator.bluetooth.requestDevice({
           filters: [{ services: [SERVICE_UUID] }]
         });
+
+        // Listen for disconnects
+        device.addEventListener('gattserverdisconnected', () => {
+          statusText.innerText = "🔴 Disconnected";
+          statusText.style.color = "#888";
+          ledChar = null;
+        });
+
         const server = await device.gatt.connect();
         const service = await server.getPrimaryService(SERVICE_UUID);
-        ledChar = await service.getCharacteristic(CHARACTERISTIC_UUID);
-        alert("Connected!");
+        ledChar = await service.getCharacteristic(CHAR_UUID);
+        
+        statusText.innerText = "🟢 Connected to " + device.name;
+        statusText.style.color = "#34c759";
+        
       } catch (err) {
-        alert("Error connecting: " + err);
+        statusText.innerText = "🔴 Connection Failed";
+        console.error(err);
       }
     }
 
     async function sendVal(num) {
       if (!ledChar) {
-        alert("Connect Bluetooth first!");
+        alert("Pair your phone first!");
         return;
       }
-      // Sends 1, 2, 3, 4, or 5 as a byte
-      await ledChar.writeValue(new Uint8Array([num]));
+      try {
+        // Send the integer as a 1-byte array
+        await ledChar.writeValue(new Uint8Array([num]));
+      } catch (err) {
+        console.error("Write error:", err);
+      }
     }
   </script>
+
 </body>
 </html>
